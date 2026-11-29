@@ -1,0 +1,863 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAP SHOWING POPULATION BY REGION (2024) | THE GAMBIA</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+:root {
+  --navy:#102b46;
+  --blue:#1769aa;
+  --light:#f3f6fa;
+  --border:#dce4ed;
+  --text:#203247;
+  --muted:#6b7c8f;
+}
+* {box-sizing:border-box}
+html,body {height:100%;margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--text)}
+body {background:var(--light);display:flex;flex-direction:column;overflow:hidden}
+
+header {
+  background:linear-gradient(110deg,#102b46,#174f79);
+  color:white;padding:17px 22px;flex-shrink:0;
+  border-bottom:4px solid #e2b33b;
+}
+header h1 {font-size:clamp(16px,2vw,23px);margin:0;font-weight:800;letter-spacing:.35px}
+header p {margin:7px 0 0;font-size:12px;color:#d9e7f3;letter-spacing:.4px}
+
+main {
+  flex:1;min-height:0;display:grid;
+  grid-template-columns:300px minmax(0,1fr) 310px;
+  gap:10px;padding:10px;
+}
+.panel {
+  background:white;border:1px solid var(--border);border-radius:9px;
+  min-height:0;overflow-y:auto;padding:15px;
+  box-shadow:0 2px 8px rgba(20,45,70,.05);
+}
+.panel h2 {
+  font-size:13px;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--navy);margin:0 0 13px;padding-bottom:9px;
+  border-bottom:1px solid var(--border);
+}
+.section {margin-bottom:19px}
+label {display:block;font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 6px}
+select,input,button {
+  width:100%;padding:10px;border:1px solid var(--border);
+  border-radius:6px;background:white;color:var(--text);font-size:12px;
+}
+button {
+  cursor:pointer;background:var(--navy);color:white;border:0;
+  font-weight:700;margin-top:8px;
+}
+button.secondary {background:#eaf1f7;color:var(--navy)}
+button:hover {filter:brightness(1.08)}
+#mapWrap {
+  position:relative;min-width:0;min-height:0;background:#e8eef3;
+  border-radius:9px;overflow:hidden;border:1px solid var(--border);
+}
+#map {height:100%;width:100%;background:#e8eef3}
+.map-tag {
+  position:absolute;z-index:500;top:12px;left:50%;transform:translateX(-50%);
+  background:rgba(255,255,255,.95);padding:8px 13px;border-radius:6px;
+  box-shadow:0 2px 8px #0002;font-size:11px;font-weight:800;
+  text-align:center;white-space:nowrap;color:var(--navy);
+}
+.status {
+  font-size:11px;padding:9px;background:#f0f5fa;border-radius:6px;
+  color:var(--muted);line-height:1.5;overflow-wrap:anywhere;
+}
+.kpi {
+  padding:12px;background:#f5f8fb;border:1px solid var(--border);
+  border-radius:7px;margin-bottom:9px;
+}
+.kpi small {display:block;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase}
+.kpi strong {display:block;font-size:22px;color:var(--navy);margin-top:5px}
+.kpi span {font-size:10px;color:var(--muted)}
+.region-row {
+  display:grid;grid-template-columns:12px 1fr auto;gap:8px;
+  align-items:center;font-size:11px;padding:8px 2px;
+  border-bottom:1px solid #edf1f5;cursor:pointer;
+}
+.region-row:hover {background:#f4f8fc}
+.swatch {height:11px;width:11px;border-radius:2px}
+.region-row strong {font-size:11px}
+.region-row .value {font-variant-numeric:tabular-nums;font-weight:700}
+.legend {font-size:10px;color:var(--muted);line-height:1.7}
+.legend-bar {height:11px;border-radius:3px;margin:7px 0;background:linear-gradient(90deg,#fff2cc,#fdbb62,#f07835,#bd342b,#6e142d)}
+.legend-labels {display:flex;justify-content:space-between}
+footer {
+  flex-shrink:0;background:#102b46;color:#d8e4ef;padding:8px 15px;
+  text-align:center;font-size:10px;line-height:1.5;
+}
+footer strong {color:white}
+.leaflet-popup-content {font-size:12px;line-height:1.6}
+.leaflet-tooltip.region-label {
+  background:rgba(16,43,70,.92);color:white;border:0;border-radius:4px;
+  box-shadow:0 1px 5px #0003;font-size:11px;font-weight:800;padding:5px 8px;
+}
+.leaflet-tooltip.region-label:before {display:none}
+.loading {
+  position:absolute;z-index:1000;inset:0;display:flex;align-items:center;
+  justify-content:center;background:rgba(245,248,251,.94);
+  text-align:center;padding:25px;color:var(--navy);font-size:13px;
+}
+.loading.hidden {display:none}
+#error {color:#a52a2a;background:#fff0ef}
+@media(max-width:950px) {
+  main {grid-template-columns:250px minmax(0,1fr)}
+  #analytics {grid-column:1 / -1;max-height:240px}
+}
+@media(max-width:650px) {
+  body {overflow:auto}
+  main {display:flex;flex-direction:column;overflow:visible}
+  .panel {max-height:none}
+  #mapWrap {height:65vh;min-height:430px;order:-1}
+  #analytics {max-height:none}
+  footer {font-size:9px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>MAP SHOWING POPULATION BY REGION (2024)</h1>
+  <p>THE GAMBIA | 2024 POPULATION DISTRIBUTION | REGIONAL STATISTICAL OVERVIEW</p>
+</header>
+
+<main>
+
+  <aside class="panel" id="controls">
+    <h2>Map controls</h2>
+
+    <div class="section">
+      <label for="regionSelect">Select region</label>
+      <select id="regionSelect">
+        <option value="ALL">All regions</option>
+      </select>
+
+      <button id="zoomBtn">Zoom to selected region</button>
+      <button class="secondary" id="resetBtn">Show all regions</button>
+    </div>
+
+    <div class="section">
+      <label for="baseSelect">Basemap</label>
+      <select id="baseSelect">
+        <option value="osm">OpenStreetMap</option>
+        <option value="satellite">Esri Satellite</option>
+        <option value="terrain">Esri Terrain</option>
+        <option value="light">Carto Light</option>
+        <option value="dark">Carto Dark</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <h2>Population classification</h2>
+      <div class="legend">
+        <div>Regional population (2024)</div>
+        <div class="legend-bar"></div>
+        <div class="legend-labels">
+          <span>Lower</span><span>Higher</span>
+        </div>
+        <p>Regional polygons are shaded according to their total 2024 population.</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Data information</h2>
+      <div class="status" id="dataStatus">Waiting for GeoJSON data...</div>
+    </div>
+  </aside>
+
+  <section id="mapWrap">
+    <div class="map-tag">THE GAMBIA — REGIONAL POPULATION, 2024</div>
+    <div id="map"></div>
+    <div class="loading" id="loading">
+      <div>
+        <strong>Loading regional population map...</strong>
+        <p>Reading enumeration-area data and aggregating population by region.</p>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel" id="analytics">
+    <h2>Population statistics</h2>
+
+    <div class="kpi">
+      <small>Total population</small>
+      <strong id="totalPop">—</strong>
+      <span>All regions combined</span>
+    </div>
+
+    <div class="kpi">
+      <small>Number of regions</small>
+      <strong id="regionCount">—</strong>
+      <span>Regional administrative units</span>
+    </div>
+
+    <div class="kpi">
+      <small>Largest region</small>
+      <strong id="largestRegion" style="font-size:17px">—</strong>
+      <span id="largestValue">—</span>
+    </div>
+
+    <div class="kpi">
+      <small>Average population per region</small>
+      <strong id="averagePop">—</strong>
+      <span>Population divided by eight regions</span>
+    </div>
+
+    <h2 style="margin-top:18px">Regional population ranking</h2>
+    <div id="regionRanking">
+      <div class="status">Regional statistics will appear here after loading.</div>
+    </div>
+  </aside>
+
+</main>
+
+<footer>
+  <strong>Produced by Ansu Singhateh</strong> |
+  GIS Analyst | GIS / Cartography Unit | Gambia Bureau of Statistics
+  <br>
+  SILKYSINGZ GEOAI • Research and educational use
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@turf/turf@7.2.0/turf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+
+<script>
+(() => {
+"use strict";
+
+/* -------------------------------------------------------
+   DATA SOURCE
+------------------------------------------------------- */
+const DATA_URL =
+"https://raw.githubusercontent.com/silkysingz94-oss/District_Maps/main/Census_EAs_Geo.json";
+
+/*
+  Preferred 2024 population field: enum_pop
+
+  If the source has an explicit region field, it will be used.
+  Otherwise the region is derived from lganame.
+*/
+
+const REGION_ORDER = [
+  "Banjul",
+  "KMC",
+  "WCR",
+  "NBR",
+  "LRR",
+  "CRR-North",
+  "CRR-South",
+  "URR"
+];
+
+const LGA_TO_REGION = {
+  "banjul": "Banjul",
+  "kanifing": "KMC",
+  "brikama": "WCR",
+  "kerewan": "NBR",
+  "mansakonko": "LRR",
+  "kuntaur": "CRR-North",
+  "janjanbureh": "CRR-South",
+  "basse": "URR"
+};
+
+const REGION_ALIASES = {
+  "banjul": "Banjul",
+  "kmc": "KMC",
+  "kanifing municipal council": "KMC",
+  "kanifing": "KMC",
+  "wcr": "WCR",
+  "western coast region": "WCR",
+  "west coast region": "WCR",
+  "nbr": "NBR",
+  "north bank region": "NBR",
+  "lrr": "LRR",
+  "lower river region": "LRR",
+  "crr-north": "CRR-North",
+  "crr north": "CRR-North",
+  "central river region north": "CRR-North",
+  "crr-south": "CRR-South",
+  "crr south": "CRR-South",
+  "central river region south": "CRR-South",
+  "urr": "URR",
+  "upper river region": "URR"
+};
+
+/* -------------------------------------------------------
+   MAP
+------------------------------------------------------- */
+const map = L.map("map", {
+  zoomControl:true,
+  preferCanvas:true
+}).setView([13.45,-15.45],7);
+
+const baseLayers = {
+  osm: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom:19,
+    attribution:"© OpenStreetMap contributors"
+  }),
+  satellite: L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom:19,
+      attribution:"Tiles © Esri"
+    }
+  ),
+  terrain: L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom:13,
+      attribution:"Tiles © Esri"
+    }
+  ),
+  light: L.tileLayer(
+    "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+      maxZoom:19,
+      attribution:"© OpenStreetMap © CARTO"
+    }
+  ),
+  dark: L.tileLayer(
+    "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      maxZoom:19,
+      attribution:"© OpenStreetMap © CARTO"
+    }
+  )
+};
+
+baseLayers.osm.addTo(map);
+
+document.getElementById("baseSelect").addEventListener("change", e => {
+  Object.values(baseLayers).forEach(layer => {
+    if (map.hasLayer(layer)) map.removeLayer(layer);
+  });
+  baseLayers[e.target.value].addTo(map);
+});
+
+/* -------------------------------------------------------
+   HELPERS
+------------------------------------------------------- */
+const fmt = n => Number(n || 0).toLocaleString("en-US", {
+  maximumFractionDigits:0
+});
+
+const clean = value => String(value ?? "").trim();
+
+function normalize(value) {
+  return clean(value).toLowerCase()
+    .replace(/[_]/g," ")
+    .replace(/\s+/g," ")
+    .trim();
+}
+
+function firstProperty(properties, candidates) {
+  for (const key of candidates) {
+    if (properties[key] !== undefined && properties[key] !== null &&
+        clean(properties[key]) !== "") return properties[key];
+  }
+
+  const keys = Object.keys(properties);
+  for (const candidate of candidates) {
+    const match = keys.find(k => normalize(k) === normalize(candidate));
+    if (match && properties[match] !== undefined && properties[match] !== null) {
+      return properties[match];
+    }
+  }
+  return null;
+}
+
+function numberValue(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(String(value).replace(/,/g,"").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+function getRegion(properties) {
+  const explicit = firstProperty(properties, [
+    "region","regionname","region_name","region_nm",
+    "admin1","admin1name","region_2024"
+  ]);
+
+  if (explicit !== null) {
+    const key = normalize(explicit);
+    if (REGION_ALIASES[key]) return REGION_ALIASES[key];
+  }
+
+  const lga = firstProperty(properties, [
+    "lganame","lga_name","lga","lga_nm","local_government_area"
+  ]);
+
+  if (lga !== null) {
+    return LGA_TO_REGION[normalize(lga)] || null;
+  }
+
+  return null;
+}
+
+function getPopulation(properties) {
+  const value = firstProperty(properties, [
+    "enum_pop",
+    "population_2024",
+    "pop_2024",
+    "pop2024",
+    "total_pop_24",
+    "total_population_2024",
+    "population",
+    "pop"
+  ]);
+  return numberValue(value);
+}
+
+/* -------------------------------------------------------
+   CRS HANDLING
+------------------------------------------------------- */
+function detectCRS(data) {
+  const name = data?.crs?.properties?.name || "";
+  return String(name).toUpperCase();
+}
+
+function convertCoordinates(coords, sourceCRS) {
+  if (!Array.isArray(coords)) return coords;
+
+  if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+    if (sourceCRS.includes("3857")) {
+      return proj4("EPSG:3857","EPSG:4326",coords);
+    }
+    return coords;
+  }
+
+  return coords.map(c => convertCoordinates(c,sourceCRS));
+}
+
+function prepareGeoJSON(data) {
+  const sourceCRS = detectCRS(data);
+
+  if (sourceCRS.includes("3857")) {
+    data.features.forEach(feature => {
+      if (feature.geometry) {
+        feature.geometry.coordinates =
+          convertCoordinates(feature.geometry.coordinates,sourceCRS);
+      }
+    });
+    data.crs = {
+      type:"name",
+      properties:{name:"EPSG:4326"}
+    };
+  }
+
+  return data;
+}
+
+/* -------------------------------------------------------
+   REGIONAL AGGREGATION
+------------------------------------------------------- */
+let regionalData = [];
+let regionalLayer = null;
+let selectedLayer = null;
+let allBounds = null;
+
+const regionColors = [
+  "#fff0bf",
+  "#ffd27b",
+  "#f9a45b",
+  "#ed713d",
+  "#d84b35",
+  "#b72f36",
+  "#8e203c",
+  "#641a3a"
+];
+
+function colorFor(value,min,max) {
+  if (max === min) return regionColors[4];
+  const index = Math.min(
+    regionColors.length-1,
+    Math.floor(((value-min)/(max-min))*regionColors.length)
+  );
+  return regionColors[index];
+}
+
+function aggregateRegions(data) {
+  const groups = {};
+
+  let populationFieldFound = false;
+  let missingPopulation = 0;
+  let missingRegion = 0;
+  let validEA = 0;
+
+  data.features.forEach(feature => {
+    const props = feature.properties || {};
+    const region = getRegion(props);
+    const population = getPopulation(props);
+
+    if (population !== null) populationFieldFound = true;
+
+    if (!region || !REGION_ORDER.includes(region)) {
+      missingRegion++;
+      return;
+    }
+
+    if (population === null) {
+      missingPopulation++;
+      return;
+    }
+
+    if (!groups[region]) {
+      groups[region] = {
+        region,
+        population:0,
+        eaCount:0,
+        features:[]
+      };
+    }
+
+    groups[region].population += population;
+    groups[region].eaCount++;
+    groups[region].features.push(feature);
+    validEA++;
+  });
+
+  if (!populationFieldFound) {
+    throw new Error(
+      "No recognised 2024 population field was found. The preferred field is enum_pop."
+    );
+  }
+
+  const results = REGION_ORDER
+    .filter(name => groups[name])
+    .map(name => groups[name]);
+
+  return {
+    results,
+    validEA,
+    missingPopulation,
+    missingRegion
+  };
+}
+
+/* -------------------------------------------------------
+   DISSOLVE EA POLYGONS INTO REGIONAL POLYGONS
+------------------------------------------------------- */
+function buildRegionalPolygons(groups) {
+  const output = [];
+
+  groups.forEach(group => {
+    const features = group.features.filter(f =>
+      f.geometry &&
+      (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon")
+    );
+
+    if (!features.length) return;
+
+    let geometry;
+
+    try {
+      const collection = turf.featureCollection(features);
+      const dissolved = turf.dissolve(collection);
+
+      if (dissolved.features.length === 1) {
+        geometry = dissolved.features[0].geometry;
+      } else {
+        geometry = {
+          type:"GeometryCollection",
+          geometries:dissolved.features.map(f => f.geometry)
+        };
+      }
+    } catch (error) {
+      console.warn("Dissolve failed for",group.region,error);
+      geometry = {
+        type:"GeometryCollection",
+        geometries:features.map(f => f.geometry)
+      };
+    }
+
+    output.push({
+      type:"Feature",
+      properties:{
+        region:group.region,
+        population:group.population,
+        eaCount:group.eaCount
+      },
+      geometry
+    });
+  });
+
+  return output;
+}
+
+/* -------------------------------------------------------
+   MAP STYLING AND INTERACTION
+------------------------------------------------------- */
+function styleFeature(feature) {
+  const value = feature.properties.population;
+  const values = regionalData.map(d => d.population);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const selected = document.getElementById("regionSelect").value;
+  const isSelected = selected === "ALL" ||
+    selected === feature.properties.region;
+
+  return {
+    color:"#ffffff",
+    weight:isSelected ? 2 : 1,
+    opacity:1,
+    fillColor:colorFor(value,min,max),
+    fillOpacity:isSelected ? 0.84 : 0.2
+  };
+}
+
+function popupContent(p) {
+  const total = regionalData.reduce((s,d) => s+d.population,0);
+  const share = total ? p.population/total*100 : 0;
+
+  return `
+    <div style="min-width:190px">
+      <strong style="font-size:14px;color:#102b46">${p.region}</strong>
+      <hr style="border:0;border-top:1px solid #ddd">
+      <b>2024 Population:</b> ${fmt(p.population)}<br>
+      <b>Share of national total:</b> ${share.toFixed(2)}%<br>
+      <b>Enumeration areas:</b> ${fmt(p.eaCount)}
+    </div>`;
+}
+
+function renderMap() {
+  if (regionalLayer) map.removeLayer(regionalLayer);
+
+  const polygonFeatures = buildRegionalPolygons(regionalData);
+  const geojson = {
+    type:"FeatureCollection",
+    features:polygonFeatures
+  };
+
+  regionalLayer = L.geoJSON(geojson,{
+    style:styleFeature,
+    onEachFeature:(feature,layer) => {
+      const p = feature.properties;
+
+      layer.bindPopup(popupContent(p));
+      layer.bindTooltip(p.region,{
+        permanent:true,
+        direction:"center",
+        className:"region-label"
+      });
+
+      layer.on("mouseover",() => {
+        layer.setStyle({
+          weight:3,
+          color:"#142b40",
+          fillOpacity:0.95
+        });
+        layer.bringToFront();
+      });
+
+      layer.on("mouseout",() => {
+        regionalLayer.resetStyle(layer);
+      });
+
+      layer.on("click",() => {
+        document.getElementById("regionSelect").value = p.region;
+        updateSelection();
+      });
+    }
+  }).addTo(map);
+
+  allBounds = regionalLayer.getBounds();
+  if (allBounds.isValid()) {
+    map.fitBounds(allBounds,{padding:[25,25]});
+  }
+}
+
+/* -------------------------------------------------------
+   ANALYTICS
+------------------------------------------------------- */
+function renderAnalytics() {
+  const total = regionalData.reduce((s,d) => s+d.population,0);
+  const count = regionalData.length;
+  const average = count ? total/count : 0;
+
+  const sorted = [...regionalData].sort((a,b) =>
+    b.population-a.population
+  );
+
+  document.getElementById("totalPop").textContent = fmt(total);
+  document.getElementById("regionCount").textContent = count;
+  document.getElementById("averagePop").textContent = fmt(average);
+
+  if (sorted.length) {
+    document.getElementById("largestRegion").textContent =
+      sorted[0].region;
+    document.getElementById("largestValue").textContent =
+      fmt(sorted[0].population) + " people";
+  }
+
+  const min = Math.min(...regionalData.map(d => d.population));
+  const max = Math.max(...regionalData.map(d => d.population));
+
+  const ranking = document.getElementById("regionRanking");
+  ranking.innerHTML = "";
+
+  sorted.forEach((d,index) => {
+    const row = document.createElement("div");
+    row.className = "region-row";
+
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = colorFor(d.population,min,max);
+
+    const name = document.createElement("span");
+    name.textContent = `${index+1}. ${d.region}`;
+
+    const value = document.createElement("strong");
+    value.className = "value";
+    value.textContent = fmt(d.population);
+
+    row.append(swatch,name,value);
+    row.addEventListener("click",() => {
+      document.getElementById("regionSelect").value = d.region;
+      updateSelection();
+    });
+    ranking.appendChild(row);
+  });
+
+  const select = document.getElementById("regionSelect");
+  select.innerHTML = '<option value="ALL">All regions</option>';
+
+  REGION_ORDER.forEach(region => {
+    if (regionalData.some(d => d.region === region)) {
+      const option = document.createElement("option");
+      option.value = region;
+      option.textContent = region;
+      select.appendChild(option);
+    }
+  });
+}
+
+/* -------------------------------------------------------
+   SELECTION
+------------------------------------------------------- */
+function updateSelection() {
+  if (!regionalLayer) return;
+
+  const selected = document.getElementById("regionSelect").value;
+
+  regionalLayer.eachLayer(layer => {
+    const isSelected = selected === "ALL" ||
+      layer.feature.properties.region === selected;
+
+    layer.setStyle({
+      weight:isSelected ? 2.5 : 1,
+      color:"#ffffff",
+      fillOpacity:isSelected ? 0.86 : 0.16
+    });
+
+    if (isSelected) layer.bringToFront();
+  });
+
+  if (selected === "ALL") {
+    if (allBounds && allBounds.isValid()) {
+      map.fitBounds(allBounds,{padding:[25,25]});
+    }
+    return;
+  }
+
+  regionalLayer.eachLayer(layer => {
+    if (layer.feature.properties.region === selected) {
+      const bounds = layer.getBounds();
+      if (bounds.isValid()) map.fitBounds(bounds,{padding:[35,35]});
+      layer.openPopup();
+    }
+  });
+}
+
+document.getElementById("regionSelect")
+  .addEventListener("change",updateSelection);
+
+document.getElementById("zoomBtn")
+  .addEventListener("click",updateSelection);
+
+document.getElementById("resetBtn")
+  .addEventListener("click",() => {
+    document.getElementById("regionSelect").value = "ALL";
+    updateSelection();
+  });
+
+/* -------------------------------------------------------
+   LOAD SOURCE DATA
+------------------------------------------------------- */
+async function loadData() {
+  const status = document.getElementById("dataStatus");
+  const loading = document.getElementById("loading");
+
+  try {
+    status.textContent = "Connecting to the census GeoJSON source...";
+
+    const response = await fetch(DATA_URL,{
+      cache:"no-cache"
+    });
+
+    if (!response.ok) {
+      throw new Error(`Data request failed: HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    if (!data || !Array.isArray(data.features)) {
+      throw new Error("The source file is not a valid GeoJSON FeatureCollection.");
+    }
+
+    status.textContent =
+      `Source loaded: ${fmt(data.features.length)} enumeration-area features. Preparing geographic data...`;
+
+    prepareGeoJSON(data);
+
+    const aggregation = aggregateRegions(data);
+    regionalData = aggregation.results;
+
+    if (!regionalData.length) {
+      throw new Error(
+        "No regional population totals could be calculated. Check the region and LGA attribute fields."
+      );
+    }
+
+    renderMap();
+    renderAnalytics();
+
+    status.innerHTML = `
+      <strong>Data loaded successfully</strong><br>
+      Source features: ${fmt(data.features.length)}<br>
+      EAs included in totals: ${fmt(aggregation.validEA)}<br>
+      EAs without population values: ${fmt(aggregation.missingPopulation)}<br>
+      EAs without recognised region: ${fmt(aggregation.missingRegion)}<br>
+      Population field: enum_pop (preferred)
+    `;
+
+    loading.classList.add("hidden");
+
+  } catch (error) {
+    console.error(error);
+    loading.innerHTML = `
+      <div>
+        <strong style="color:#a52a2a">Unable to load the regional map</strong>
+        <p>${error.message}</p>
+        <p style="font-size:11px">Check the GeoJSON URL, internet connection and attribute field names.</p>
+        <button onclick="location.reload()" style="max-width:180px">Retry</button>
+      </div>
+    `;
+    status.textContent = error.message;
+    status.id = "error";
+  }
+}
+
+loadData();
+
+})();
+</script>
+
+</body>
+</html>
